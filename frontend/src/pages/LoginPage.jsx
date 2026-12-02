@@ -4,19 +4,6 @@ import FormInput from "../components/FormInput";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
 
-const demoUsers = [
-  {
-    role: "Retail Customer",
-    userId: "CIF 11028491",
-    credentials: "john@bank.com / Customer@123",
-  },
-  {
-    role: "Bank Administrator",
-    userId: "OPS 900104",
-    credentials: "admin@bank.com / Admin@123",
-  },
-];
-
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -135,41 +122,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="app-panel overflow-hidden">
-            <div className="border-b border-slate-200 px-6 py-4">
-              <div className="panel-title">Demo Access for Review</div>
-            </div>
-            <table className="min-w-full text-left text-[13px]">
-              <thead className="bg-slate-100 text-slate-700">
-                <tr>
-                  <th className="border-b border-slate-200 px-6 py-3 font-semibold">
-                    User Type
-                  </th>
-                  <th className="border-b border-slate-200 px-6 py-3 font-semibold">
-                    Reference
-                  </th>
-                  <th className="border-b border-slate-200 px-6 py-3 font-semibold">
-                    Credentials
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {demoUsers.map((user) => (
-                  <tr key={user.role} className="even:bg-slate-50/60">
-                    <td className="border-b border-slate-200 px-6 py-3 font-medium text-slate-900">
-                      {user.role}
-                    </td>
-                    <td className="border-b border-slate-200 px-6 py-3 text-slate-700">
-                      {user.userId}
-                    </td>
-                    <td className="border-b border-slate-200 px-6 py-3 text-slate-700">
-                      {user.credentials}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </section>
       </div>
     </div>

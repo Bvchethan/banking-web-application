@@ -9,6 +9,7 @@ import com.banking.app.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -26,6 +27,15 @@ public class DataSeeder implements CommandLineRunner {
     private final TransactionRepository transactionRepository;
     private final PasswordEncoder passwordEncoder;
 
+    @Value("${app.demo.seed-admin:false}")
+    private boolean seedAdmin;
+
+    @Value("${app.demo.admin.email:}")
+    private String demoAdminEmail;
+
+    @Value("${app.demo.admin.password:}")
+    private String demoAdminPassword;
+
     @Override
     public void run(String... args) {
         Role adminRole = roleRepository.findByName(RoleName.ROLE_ADMIN).orElseGet(() -> {
@@ -40,13 +50,17 @@ public class DataSeeder implements CommandLineRunner {
             return roleRepository.save(role);
         });
 
-        if (!userRepository.existsByEmail("admin@bank.com")) {
+        if (seedAdmin && (demoAdminEmail.isBlank() || demoAdminPassword.isBlank())) {
+            throw new IllegalStateException("DEMO_ADMIN_EMAIL and DEMO_ADMIN_PASSWORD are required when demo admin seeding is enabled");
+        }
+
+        if (seedAdmin && !userRepository.existsByEmail(demoAdminEmail)) {
             User admin = new User();
             admin.setFullName("System Admin");
-            admin.setEmail("admin@bank.com");
+            admin.setEmail(demoAdminEmail);
             admin.setPhone("9999999999");
             admin.setAddress("Head Office, Mumbai");
-            admin.setPassword(passwordEncoder.encode("Admin@123"));
+            admin.setPassword(passwordEncoder.encode(demoAdminPassword));
             admin.setRoles(Set.of(adminRole));
             userRepository.save(admin);
         }

@@ -14,7 +14,7 @@ export default function FormInput({
       <span className="mb-2 block text-[12px] font-semibold uppercase tracking-[0.05em] text-slate-600">{label}</span>
 
       {as === "textarea" ? (
-        <textarea {...props} className={`${controlClassName} min-h-[96px] resize-y`} />
+        <textarea {...props} aria-invalid={Boolean(error)} className={`${controlClassName} min-h-[96px] resize-y`} />
       ) : as === "select" ? (
         <select {...props} className={controlClassName}>
           {options.map((option) => (
@@ -24,7 +24,7 @@ export default function FormInput({
           ))}
         </select>
       ) : (
-        <input {...props} className={controlClassName} />
+        <input {...props} aria-invalid={Boolean(error)} className={controlClassName} />
       )}
 
       {hint ? <span className="mt-2 block text-[12px] text-slate-500">{hint}</span> : null}

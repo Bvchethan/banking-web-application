@@ -15,17 +15,57 @@ export default function RegisterPage() {
     address: ""
   });
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const validateForm = () => {
+    const errors = {};
+    const name = form.fullName.trim();
+    const email = form.email.trim();
+    const address = form.address.trim();
+    if (!name) errors.fullName = "Full name is required.";
+    else if (name.length < 3 || name.length > 80) errors.fullName = "Enter 3 to 80 characters.";
+    if (!email) errors.email = "Email address is required.";
+    else if (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email address (up to 120 characters).";
+    if (!form.phone) errors.phone = "Phone number is required.";
+    else if (!/^[0-9]{10}$/.test(form.phone)) errors.phone = "Enter exactly 10 digits.";
+    if (!form.password) errors.password = "Password is required.";
+    else if (form.password.length < 8 || form.password.length > 50) errors.password = "Use 8 to 50 characters.";
+    if (!address) errors.address = "Address is required.";
+    else if (address.length < 10 || address.length > 255) errors.address = "Enter 10 to 255 characters.";
+    return errors;
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    const validationErrors = validateForm();
+    setFieldErrors(validationErrors);
+    setError("");
+    if (Object.keys(validationErrors).length) return;
 
     try {
-      setError("");
-      const { data } = await api.post("/auth/register", form);
+      const payload = {
+        ...form,
+        fullName: form.fullName.trim(),
+        email: form.email.trim(),
+        address: form.address.trim()
+      };
+      const { data } = await api.post("/auth/register", payload);
       login(data);
       navigate("/dashboard");
     } catch (err) {
-      setError(err.response?.data?.message || "Registration could not be completed.");
+      const response = err.response?.data;
+      if (response?.errors) {
+        setFieldErrors(response.errors);
+        setError("Please correct the highlighted fields.");
+      } else if (response?.message === "Email already registered") {
+        setFieldErrors({ email: "This email address is already registered." });
+        setError("Please use a different email address.");
+      } else if (response?.message === "Phone already registered") {
+        setFieldErrors({ phone: "This phone number is already registered." });
+        setError("Please use a different phone number.");
+      } else {
+        setError(response?.message || "Registration could not be completed.");
+      }
     }
   };
 
@@ -53,14 +93,18 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          <form className="px-6 py-6" onSubmit={handleSubmit}>
+          <form className="px-6 py-6" onSubmit={handleSubmit} noValidate>
             <div className="grid gap-5 md:grid-cols-2">
-              <FormInput label="Full Name" value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} />
-              <FormInput label="Email Address" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
-              <FormInput label="Mobile Number" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+              <FormInput label="Full Name" required minLength={3} maxLength={80} error={fieldErrors.fullName} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} />
+              <FormInput label="Email Address" type="email" required maxLength={120} error={fieldErrors.email} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+              <FormInput label="Mobile Number" type="tel" required pattern="[0-9]{10}" maxLength={10} inputMode="numeric" hint="Enter exactly 10 digits." error={fieldErrors.phone} value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
               <FormInput
                 label="Password"
                 type="password"
+                required
+                minLength={8}
+                maxLength={50}
+                error={fieldErrors.password}
                 hint="Use a strong password with upper case, lower case, number, and special character."
                 value={form.password}
                 onChange={(event) => setForm({ ...form, password: event.target.value })}
@@ -68,6 +112,10 @@ export default function RegisterPage() {
               <FormInput
                 label="Registered Address"
                 as="textarea"
+                required
+                minLength={10}
+                maxLength={255}
+                error={fieldErrors.address}
                 className="md:col-span-2"
                 value={form.address}
                 onChange={(event) => setForm({ ...form, address: event.target.value })}
@@ -75,7 +123,7 @@ export default function RegisterPage() {
             </div>
 
             {error ? (
-              <div className="mt-5 border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{error}</div>
+              <div role="alert" className="mt-5 border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{error}</div>
             ) : null}
 
             <div className="mt-6 flex flex-wrap gap-3">

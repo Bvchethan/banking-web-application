@@ -59,6 +59,7 @@ public class AuthService {
 
         Account account = new Account();
         account.setUser(savedUser);
+        // Demo-only starting funds for testing transfers and transactions; this is not a production banking feature.
         account.setBalance(new BigDecimal("5000.00"));
         account.setAccountNumber("AC" + (100000000L + savedUser.getId()));
         accountRepository.save(account);

@@ -87,8 +87,9 @@ npm run dev
 
 ## 8. Demo Credentials
 
-- Admin: `admin@bank.com` / `Admin@123`
 - Customer: `john@bank.com` / `Customer@123`
+
+Admin access is not seeded by default. For local development only, opt in to admin seeding with `APP_DEMO_SEED_ADMIN=true` and provide `APP_DEMO_ADMIN_EMAIL` and `APP_DEMO_ADMIN_PASSWORD` through your local environment. Do not enable this in production.
 
 ## 9. Advanced Feature Logic
 

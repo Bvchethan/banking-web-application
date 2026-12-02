@@ -6,13 +6,11 @@ INSERT INTO roles (id, name) VALUES
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 INSERT INTO users (id, full_name, email, phone, password, address, active, created_at) VALUES
-    (1, 'System Admin', 'admin@bank.com', '9999999999', '$2a$10$QmLnZqJ8DYG8j2M7W2M7ueODRj7M0m89YI7DiIP9N6byN1Nsx3RpW', 'Head Office, Mumbai', 1, NOW()),
     (2, 'John Carter', 'john@bank.com', '8888888888', '$2a$10$L8e/zNf0z1eW3NVTm1601ew6/XQ0YJY9Vc3rroWAt4EvsC0BpvyE6', 'Bengaluru, Karnataka', 1, NOW()),
     (3, 'Jane Doe', 'jane@bank.com', '7777777777', '$2a$10$L8e/zNf0z1eW3NVTm1601ew6/XQ0YJY9Vc3rroWAt4EvsC0BpvyE6', 'Hyderabad, Telangana', 1, NOW())
 ON DUPLICATE KEY UPDATE email = VALUES(email);
 
 INSERT INTO user_roles (user_id, role_id) VALUES
-    (1, 1),
     (2, 2),
     (3, 2)
 ON DUPLICATE KEY UPDATE user_id = VALUES(user_id);

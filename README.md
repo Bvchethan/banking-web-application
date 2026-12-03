@@ -50,3 +50,6 @@ Admin access is not seeded by default. For local development only, opt in to adm
 
 Detailed setup, architecture, ER diagram, and APIs are included in the project files.
 
+## CI/CD
+
+This project uses Jenkins for automated builds and testing.

@@ -1,3 +1,4 @@
+
 pipeline {
 
     agent any
@@ -53,11 +54,46 @@ pipeline {
                 '''
             }
         }
+
+        stage('Push Docker Images') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKERHUB_USER',
+                    passwordVariable: 'DOCKERHUB_TOKEN'
+                )]) {
+                    sh '''
+                        echo "$DOCKERHUB_TOKEN" | docker login \
+                          -u "$DOCKERHUB_USER" --password-stdin
+
+                        docker tag banking-backend:${BUILD_NUMBER} \
+                          $DOCKERHUB_USER/banking-backend:${BUILD_NUMBER}
+
+                        docker tag banking-backend:${BUILD_NUMBER} \
+                          $DOCKERHUB_USER/banking-backend:latest
+
+                        docker tag banking-frontend:${BUILD_NUMBER} \
+                          $DOCKERHUB_USER/banking-frontend:${BUILD_NUMBER}
+
+                        docker tag banking-frontend:${BUILD_NUMBER} \
+                          $DOCKERHUB_USER/banking-frontend:latest
+
+                        docker push $DOCKERHUB_USER/banking-backend:${BUILD_NUMBER}
+                        docker push $DOCKERHUB_USER/banking-backend:latest
+
+                        docker push $DOCKERHUB_USER/banking-frontend:${BUILD_NUMBER}
+                        docker push $DOCKERHUB_USER/banking-frontend:latest
+
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Banking application build, tests and Docker images completed!'
+            echo 'Banking application build, tests and Docker Hub push completed!'
         }
         failure {
             echo 'Pipeline failed. Check the console output.'

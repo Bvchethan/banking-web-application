@@ -89,11 +89,42 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'mysql-root-password',
+                           variable: 'MYSQL_ROOT_PASSWORD'),
+                    string(credentialsId: 'db-password',
+                           variable: 'DB_PASSWORD'),
+                    string(credentialsId: 'jwt-secret',
+                           variable: 'JWT_SECRET')
+                ]) {
+                    withEnv([
+                        "IMAGE_TAG=${BUILD_NUMBER}",
+                        "DB_NAME=banking_app",
+                        "DB_USERNAME=banking_user"
+                    ]) {
+                        sh '''
+                            echo "Deploying build ${IMAGE_TAG}"
+
+                            docker compose -p bankingwebapplication \
+                              pull backend frontend
+
+                            docker compose -p bankingwebapplication \
+                              up -d --no-build --no-deps backend frontend
+
+                            docker compose -p bankingwebapplication ps
+                        '''
+                    }
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Banking application build, tests and Docker Hub push completed!'
+            echo 'Banking application build, tests, Docker Hub push and deployment completed!'
         }
         failure {
             echo 'Pipeline failed. Check the console output.'

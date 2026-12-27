@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 60s
+  scrape_timeout: 10s
+  external_labels:
+    application: novabank
+    environment: production
+scrape_configs:
+  - job_name: novabank-host
+    sample_limit: 1500
+    static_configs:
+      - targets: [node-exporter:9100]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: node_(cpu_seconds_total|memory_.*|filesystem_(avail_bytes|size_bytes|readonly)|load.*|vmstat_pswp.*|pressure_.*|time_seconds|textfile_.*)|novabank_.*
+        action: keep
+  - job_name: banking-backend
+    metrics_path: /actuator/prometheus
+    sample_limit: 1500
+    static_configs:
+      - targets: [backend:8080]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: process_(uptime_seconds|cpu_usage)|jvm_memory_(used_bytes|max_bytes)|http_server_requests_seconds_(count|sum|max)|hikaricp_connections.*
+        action: keep

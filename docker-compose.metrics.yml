@@ -1,0 +1,11 @@
+# Merge with the existing application Compose file; applies no image changes.
+services:
+  backend:
+    environment:
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
+      MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: never
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

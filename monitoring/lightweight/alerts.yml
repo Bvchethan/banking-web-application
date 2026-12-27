@@ -1,0 +1,46 @@
+# Import these expressions as Grafana Cloud-managed rules for email delivery.
+# This file is Prometheus rule syntax for local promtool validation.
+groups:
+  - name: novabank-lightweight
+    interval: 60s
+    rules:
+      - alert: NovaBankHostCPUHigh
+        expr: 100 * (1 - avg by(instance) (rate(node_cpu_seconds_total{job="novabank-host",mode="idle"}[5m]))) > 80
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Host CPU above 80% for five minutes"}
+      - alert: NovaBankMemoryHigh
+        expr: 100 * (1 - node_memory_MemAvailable_bytes{job="novabank-host"} / node_memory_MemTotal_bytes{job="novabank-host"}) > 85
+        for: 5m
+        labels: {severity: warning}
+        annotations: {summary: "Host memory usage above 85%"}
+      - alert: NovaBankDiskLow
+        expr: node_filesystem_avail_bytes{job="novabank-host",mountpoint="/"} / node_filesystem_size_bytes{job="novabank-host",mountpoint="/"} < 0.15
+        for: 5m
+        labels: {severity: critical}
+        annotations: {summary: "Root filesystem has less than 15% available"}
+      - alert: NovaBankBackendUnavailable
+        expr: (up{job="banking-backend"} == 0) or (novabank_application_healthy{job="novabank-host"} == 0) or absent(up{job="banking-backend"})
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Backend metrics or application health unavailable"}
+      - alert: NovaBankMySQLUnavailable
+        expr: (novabank_mysql_healthy{job="novabank-host"} == 0) or absent(novabank_mysql_healthy{job="novabank-host"})
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "MySQL container healthcheck failed or metrics missing"}
+      - alert: NovaBankAPIServerErrors
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*",status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*"}[5m])) > 0.05
+          )
+          and (sum(increase(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*"}[5m])) >= 10)
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "API 5xx exceeds 5% with at least ten requests in five minutes"}
+      - alert: NovaBankMonitoringStale
+        expr: (time() - novabank_health_collection_timestamp_seconds{job="novabank-host"} > 180) or absent(up{job="novabank-host"}) or (up{job="novabank-host"} == 0) or absent(novabank_health_collection_timestamp_seconds{job="novabank-host"})
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: "Monitoring or host health collection is stale"}

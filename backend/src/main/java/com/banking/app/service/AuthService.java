@@ -61,7 +61,11 @@ public class AuthService {
         account.setUser(savedUser);
         // Demo-only starting funds for testing transfers and transactions; this is not a production banking feature.
         account.setBalance(new BigDecimal("5000.00"));
-        account.setAccountNumber("AC" + (100000000L + savedUser.getId()));
+        long userId = savedUser.getId();
+        // DataSeeder reserves AC100000002 and AC100000003 even when admin seeding is off.
+        account.setAccountNumber(userId == 2 || userId == 3
+                ? "AC00000000" + userId
+                : "AC" + (100000000L + userId));
         accountRepository.save(account);
 
         UserDetails principal = org.springframework.security.core.userdetails.User

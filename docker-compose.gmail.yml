@@ -1,0 +1,20 @@
+# Local opt-in. Run monitoring/grafana/setup-gmail.py in WSL first.
+services:
+  grafana:
+    environment:
+      GF_SMTP_HOST: smtp.gmail.com:587
+      GF_SMTP_STARTTLS_POLICY: MandatoryStartTLS
+      GF_SMTP_SKIP_VERIFY: "false"
+      GF_SMTP_USER: ${GRAFANA_GMAIL_ADDRESS:?Run the local Gmail setup first}
+      GF_SMTP_PASSWORD__FILE: /run/secrets/gmail_app_password
+      GF_SMTP_FROM_ADDRESS: ${GRAFANA_GMAIL_ADDRESS}
+      NOVABANK_ALERT_EMAIL: ${GRAFANA_GMAIL_ADDRESS}
+    group_add:
+      - "${GRAFANA_GMAIL_GID:?Run the local Gmail setup first}"
+    secrets:
+      - source: gmail_app_password
+        target: gmail_app_password
+
+secrets:
+  gmail_app_password:
+    file: ${HOME}/.config/novabank/grafana/app-password

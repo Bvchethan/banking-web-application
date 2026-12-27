@@ -19,7 +19,7 @@ The completed stages and their current scope are:
 | --- | --- | --- |
 | Application development | React/Vite frontend, Java 17/Spring Boot backend, REST APIs, MySQL, JPA, JWT and Spring Security | Completed |
 | Containerization | Backend and frontend Dockerfiles, MySQL persistence, Compose networking, Nginx routing and restart policies | Completed |
-| CI/CD | Jenkins checkout, Maven tests, React build, Docker image creation, Docker Hub publishing and Compose deployment stage | Configured |
+| CI/CD | Jenkins tests, React build, versioned Docker Hub images, local Compose deployment and application health gate | Verified locally in build #16 |
 | AWS infrastructure | Terraform configuration for EC2, VPC, subnet, Internet Gateway, security groups and IAM; SSM access | Deployed |
 | Application deployment | Banking application running on an existing Mumbai EC2 instance using Docker Compose | Verified |
 | Domain and HTTPS | DuckDNS domain, Let's Encrypt certificate, HTTP-to-HTTPS redirect and Certbot renewal dry-run | Verified |
@@ -54,7 +54,9 @@ The repository contains the following application assets:
 backend/                  Spring Boot application and Maven tests
 frontend/                 React/Vite application and Nginx configuration
 database/                 SQL schema, demo data and ER diagram
-Jenkinsfile               Build, test, image publishing and deployment pipeline
+Jenkinsfile               Build, test, image publishing, deployment and health gate
+scripts/verify-deployment.cjs       Read-only post-deployment application checks
+scripts/verify-deployment.test.cjs  Health-check regression tests
 docker-compose.yml        Local application and monitoring services
 ```
 
@@ -92,9 +94,37 @@ bootstrap password is absent from the running production backend environment.
 Credentials and database backups are private.
 
 The [Jenkins pipeline](Jenkinsfile) builds and tests the backend, builds the
-frontend, creates versioned images and publishes them to Docker Hub. Its Compose
-deployment stage runs on the Jenkins agent's Docker host. Fully automated
-deployment to the AWS instance is a separate pending verification task.
+frontend, tests the deployment checker, creates versioned images and publishes
+them to Docker Hub. Its Compose deployment stage updates only the local backend
+and frontend on the Jenkins agent's Docker host, preserving the MySQL container
+and volume. Fully automated deployment to the AWS instance remains a separate
+pending verification task.
+
+The deployment health gate was added in [PR #3](https://github.com/Bvchethan/banking-web-application/pull/3).
+`docker compose up -d` alone no longer counts as deployment success. The
+[checker](scripts/verify-deployment.cjs) requires:
+
+- Both app containers running the requested build's image tags, without a
+  restart or replacement during a probe.
+- Backend `/actuator/health` returning HTTP 200 with JSON status `UP`.
+- Nginx serving the React entry page and its built JavaScript bundle.
+- Nginx `/api/` routing reaching backend authorization: an anonymous account
+  request must return HTTP 401 or 403.
+
+HTTP probes run from the existing frontend container on the Compose network. They
+use no application credentials and perform no banking writes. Three consecutive
+stable passes are required, with five-second retry intervals and a three-minute
+deadline. A four-minute Jenkins stage timeout provides an outer bound. Failed
+checks return a nonzero exit code and fail the pipeline; HTTP bodies and raw
+Docker errors are not printed.
+
+**Latest verified local run: Jenkins build #16**, after merging PR #3 at commit
+`d1af39de`. All six backend tests and 17 health-check regression tests passed,
+followed by three successful deployment probes. Both app containers ran image
+tag `16` with zero restarts. Customer login and account access passed, while
+customer access to administrator APIs returned HTTP 403. Jenkins credentials,
+security keys, MySQL records, balances and the database volume remained unchanged.
+This run did not deploy to AWS.
 
 For local development without Compose, use Java 17, Maven, Node.js 22 and
 MySQL 8.4. Provide database and JWT settings through your local environment:
@@ -126,8 +156,16 @@ Run the existing backend tests with:
 mvn -f backend/pom.xml test
 ```
 
-The latest verification completed six Maven tests and isolated end-to-end
-registration/login checks against MySQL.
+Run the health-check regression tests with Node.js 22:
+
+```bash
+node --test scripts/verify-deployment.test.cjs
+```
+
+The 17 health-check tests cover startup recovery, backend/frontend failures,
+missing bundles, broken API routing, incorrect image tags, container replacement,
+bounded retries, nonzero exit handling and safe diagnostics. Registration/login
+checks against MySQL were also completed in earlier verification.
 
 **Monitoring is currently local.** It monitors the local application while
 Docker and the computer are running. Production monitoring and Grafana Cloud
@@ -147,8 +185,15 @@ The local Spring Boot dashboard has 16 panels for availability, uptime, JVM
 memory, CPU, threads, garbage collection, HTTP traffic/errors and HikariCP.
 Prometheus collects metrics every 15 seconds.
 
+After build #16, the backend metrics endpoint returned HTTP 200, all three
+Prometheus targets were UP, and all 29 dashboard queries executed without
+errors. Eight Grafana alert rules evaluated without errors or active alerts.
+Gmail SMTP authentication was reverified with STARTTLS and TLS certificate
+verification enabled; a new test email was not sent during this deployment.
+
 | Local service | Address |
 | --- | --- |
+| Jenkins pipeline | http://localhost:8083/job/banking-ci-pipeline/ |
 | Banking application | http://localhost:8082 |
 | Application health | http://localhost:8081/actuator/health |
 | Spring Boot metrics | http://localhost:8081/actuator/prometheus |
@@ -178,6 +223,8 @@ Remaining work is tracked explicitly:
 
 - Keep monitoring local until production monitoring is separately approved.
 - Verify the complete Jenkins-to-EC2 deployment workflow.
+- Expand automated application integration coverage beyond the current six
+  backend tests; the deployment-check suite currently contains 17 tests.
 - Automate HTTPS certificate renewal; renewal is currently manual.
 - Automate DuckDNS updates when the EC2 public IP changes.
 - Schedule database backups and conduct a full restore rehearsal.

@@ -39,6 +39,12 @@ pipeline {
             }
         }
 
+        stage('Deployment Check Tests') {
+            steps {
+                sh 'node --test scripts/verify-deployment.test.cjs'
+            }
+        }
+
         stage('Build Docker Images') {
             steps {
                 sh '''
@@ -120,11 +126,19 @@ pipeline {
                 }
             }
         }
+
+        stage('Verify Deployment') {
+            steps {
+                timeout(time: 4, unit: 'MINUTES') {
+                    sh 'node scripts/verify-deployment.cjs --image-tag "$BUILD_NUMBER"'
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Banking application build, tests, Docker Hub push and deployment completed!'
+            echo 'Banking application build, tests, Docker Hub push, deployment and health checks completed!'
         }
         failure {
             echo 'Pipeline failed. Check the console output.'

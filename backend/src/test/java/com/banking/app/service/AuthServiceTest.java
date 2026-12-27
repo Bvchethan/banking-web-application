@@ -16,6 +16,8 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -53,8 +55,9 @@ class AuthServiceTest {
         customerRole.setName(RoleName.ROLE_CUSTOMER);
     }
 
-    @Test
-    void registersCustomerWithDemoBalanceAndCanLogin() {
+    @ParameterizedTest
+    @CsvSource({"2,AC000000002", "3,AC000000003", "42,AC100000042"})
+    void registersCustomerWithDemoBalanceAndCanLogin(long userId, String expectedAccountNumber) {
         when(userRepository.existsByEmail("new@example.com")).thenReturn(false);
         when(userRepository.existsByPhone("1234567890")).thenReturn(false);
         when(roleRepository.findByName(RoleName.ROLE_CUSTOMER)).thenReturn(Optional.of(customerRole));
@@ -62,7 +65,7 @@ class AuthServiceTest {
         when(jwtService.generateToken(any())).thenReturn("test-token");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
             User user = invocation.getArgument(0);
-            user.setId(42L);
+            user.setId(userId);
             return user;
         });
 
@@ -73,9 +76,10 @@ class AuthServiceTest {
         ArgumentCaptor<Account> accountCaptor = ArgumentCaptor.forClass(Account.class);
         verify(accountRepository).save(accountCaptor.capture());
         assertEquals(new BigDecimal("5000.00"), accountCaptor.getValue().getBalance());
+        assertEquals(expectedAccountNumber, accountCaptor.getValue().getAccountNumber());
 
         User savedUser = new User();
-        savedUser.setId(42L);
+        savedUser.setId(userId);
         savedUser.setEmail("new@example.com");
         savedUser.setPassword("encoded-password");
         savedUser.setRoles(Set.of(customerRole));

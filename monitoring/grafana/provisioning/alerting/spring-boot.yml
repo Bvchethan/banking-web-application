@@ -1,0 +1,281 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: NovaBank Local Email
+    receivers:
+      - uid: novabank-local-email
+        type: email
+        disableResolveMessage: false
+        settings:
+          addresses: $NOVABANK_ALERT_EMAIL
+
+groups:
+  - orgId: 1
+    name: NovaBank Spring Boot
+    folder: NovaBank
+    interval: 30s
+    rules:
+      - uid: novabank-down
+        title: Backend unavailable
+        notification_settings: &localEmail
+          receiver: NovaBank Local Email
+          group_by: [grafana_folder, alertname]
+          group_wait: 10s
+          group_interval: 1m
+          repeat_interval: 4h
+        condition: B
+        for: 1m
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          service: banking-backend
+          environment: local
+          severity: critical
+        annotations:
+          __dashboardUid__: novabank-spring-boot
+          __panelId__: "1"
+          summary: Prometheus cannot scrape the Spring Boot backend. Check backend health and the Actuator target.
+        data:
+          - refId: A
+            datasourceUid: novabank-prometheus
+            relativeTimeRange:
+              from: 600
+              to: 0
+            model:
+              refId: A
+              datasource:
+                type: prometheus
+                uid: novabank-prometheus
+              instant: true
+              range: false
+              expr: |-
+                min(up{job="banking-backend"}) or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+
+      - uid: novabank-heap
+        title: High JVM heap usage
+        notification_settings: *localEmail
+        condition: B
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: banking-backend
+          environment: local
+          severity: warning
+        annotations:
+          __dashboardUid__: novabank-spring-boot
+          __panelId__: "4"
+          summary: Heap usage exceeds 85% of the reported heap limit. Check memory growth and GC pauses.
+        data:
+          - refId: A
+            datasourceUid: novabank-prometheus
+            relativeTimeRange:
+              from: 600
+              to: 0
+            model:
+              refId: A
+              datasource:
+                type: prometheus
+                uid: novabank-prometheus
+              instant: true
+              range: false
+              expr: |-
+                sum(jvm_memory_used_bytes{job="banking-backend",area="heap"})
+                / sum(jvm_memory_max_bytes{job="banking-backend",area="heap"} > 0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.85]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+
+      - uid: novabank-latency
+        title: Slow API responses
+        notification_settings: *localEmail
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: banking-backend
+          environment: local
+          severity: warning
+        annotations:
+          __dashboardUid__: novabank-spring-boot
+          __panelId__: "9"
+          summary: Mean API response time exceeds 1 second over 5 minutes with at least 10 requests. Check endpoint traffic and pool wait times.
+        data:
+          - refId: A
+            datasourceUid: novabank-prometheus
+            relativeTimeRange:
+              from: 600
+              to: 0
+            model:
+              refId: A
+              datasource:
+                type: prometheus
+                uid: novabank-prometheus
+              instant: true
+              range: false
+              expr: |-
+                (
+                  sum(rate(http_server_requests_seconds_sum{job="banking-backend",uri=~"/api/.*"}[5m]))
+                  / sum(rate(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*"}[5m]))
+                )
+                and (sum(increase(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*"}[5m])) >= 10)
+                or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [1]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+
+      - uid: novabank-5xx
+        title: High API server error rate
+        notification_settings: *localEmail
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: banking-backend
+          environment: local
+          severity: critical
+        annotations:
+          __dashboardUid__: novabank-spring-boot
+          __panelId__: "10"
+          summary: More than 5% of API requests returned 5xx over 5 minutes with at least 10 requests. Check backend logs and failing routes.
+        data:
+          - refId: A
+            datasourceUid: novabank-prometheus
+            relativeTimeRange:
+              from: 600
+              to: 0
+            model:
+              refId: A
+              datasource:
+                type: prometheus
+                uid: novabank-prometheus
+              instant: true
+              range: false
+              expr: |-
+                (
+                  sum(rate(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*",status=~"5.."}[5m]))
+                  / sum(rate(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*"}[5m]))
+                )
+                and (sum(increase(http_server_requests_seconds_count{job="banking-backend",uri=~"/api/.*"}[5m])) >= 10)
+                or vector(0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.05]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query
+
+      - uid: novabank-pool
+        title: Database connection pool exhausted
+        notification_settings: *localEmail
+        condition: B
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          service: banking-backend
+          environment: local
+          severity: critical
+        annotations:
+          __dashboardUid__: novabank-spring-boot
+          __panelId__: "18"
+          summary: All HikariCP connections are in use or threads are waiting for a connection. Check slow queries and connection acquisition time.
+        data:
+          - refId: A
+            datasourceUid: novabank-prometheus
+            relativeTimeRange:
+              from: 600
+              to: 0
+            model:
+              refId: A
+              datasource:
+                type: prometheus
+                uid: novabank-prometheus
+              instant: true
+              range: false
+              expr: |-
+                max(
+                  (hikaricp_connections_active{job="banking-backend"} >= bool hikaricp_connections_max{job="banking-backend"})
+                  + (hikaricp_connections_pending{job="banking-backend"} > bool 0)
+                )
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              datasource:
+                type: __expr__
+                uid: __expr__
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+                  operator:
+                    type: and
+                  reducer:
+                    type: last
+                  type: query

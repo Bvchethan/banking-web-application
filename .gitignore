@@ -8,3 +8,33 @@ frontend/dist/
 .env
 .env.*
 !.env.example
+
+# Terraform local data, plans and private variable values
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
+
+# Credentials, private keys and generated SMTP / remote-write settings
+.aws/
+.secrets/
+secrets/
+*.pem
+*.key
+**/app-password
+**/gmail.env
+**/cloud.yml
+**/token
+backups/
+*.sql.gz
+*.dump
+*.sqlite*
+grafana.db*
+
+# Python generated files
+__pycache__/
+*.py[cod]

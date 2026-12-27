@@ -1,0 +1,9 @@
+# Documentation-only values from RFC 5737. Supply your own address privately.
+# The current main.tf remains the historical t3.micro template; do not apply it
+# to the live t3.small without a separate state/drift review and approval.
+project_name        = "banking"
+aws_region          = "ap-south-1"
+vpc_cidr            = "10.0.0.0/16"
+public_subnet_cidr  = "10.0.1.0/24"
+private_subnet_cidr = "10.0.2.0/24"
+admin_ip           = "203.0.113.10/32"

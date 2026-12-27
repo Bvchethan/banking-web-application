@@ -1,0 +1,70 @@
+# Separate project. No application containers or database volumes are managed here.
+services:
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: unless-stopped
+    pid: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    cpus: 0.15
+    command:
+      - --path.rootfs=/host
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.filesystem
+      - --collector.loadavg
+      - --collector.stat
+      - --collector.vmstat
+      - --collector.pressure
+      - --collector.time
+      - --collector.textfile
+      - --collector.textfile.directory=/textfile
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($|/)
+    volumes:
+      - /:/host:ro
+      - ${NOVABANK_TEXTFILE_DIR:?Set an absolute textfile directory}:/textfile:ro
+    networks: [metrics]
+    logging: &logs
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+
+  prometheus:
+    image: prom/prometheus:v3.10.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 0.25
+    group_add:
+      - "${NOVABANK_SECRET_GID:?Set the group allowed to read metrics secrets}"
+    command:
+      - --config.file=/run/secrets/cloud_config
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=6h
+      - --storage.tsdb.retention.size=256MB
+      - --storage.tsdb.wal-compression
+      - --web.listen-address=0.0.0.0:9090
+    volumes:
+      - metrics_data:/prometheus
+    secrets: [cloud_config, cloud_token]
+    networks: [metrics, application]
+    logging: *logs
+
+secrets:
+  cloud_config:
+    file: ${NOVABANK_CLOUD_CONFIG_FILE:?Set the private remote-write config path}
+  cloud_token:
+    file: ${NOVABANK_CLOUD_TOKEN_FILE:?Set the private metrics-write token path}
+networks:
+  metrics:
+  application:
+    external: true
+    name: ${BANKING_NETWORK:?Set the existing application Docker network}
+volumes:
+  metrics_data:

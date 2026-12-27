@@ -58,10 +58,11 @@ Jenkinsfile               Build, test, image publishing and deployment pipeline
 docker-compose.yml        Local application and monitoring services
 ```
 
-The working project also includes `terraform/`, `docker-compose.prod.yml`,
-`docker-compose.gmail.yml` and `monitoring/`. Publishing the reviewed
-infrastructure and monitoring assets alongside this README remains a repository
-synchronization task.
+Additional assets include [Terraform source](terraform/README.md),
+[local monitoring setup](monitoring/README.md), `docker-compose.prod.yml` and
+`docker-compose.gmail.yml`. Read the [deployment review](docs/deployment-review.md)
+before using the production templates; they do not fully represent the live HTTPS
+configuration or current Terraform state.
 
 Application features include customer registration and login, account overview,
 transaction history, beneficiary management and demo transfers. The administrator
@@ -176,7 +177,6 @@ not production peak guarantees. No Cloud stack has been connected.
 Remaining work is tracked explicitly:
 
 - Keep monitoring local until production monitoring is separately approved.
-- Publish reviewed Terraform, deployment and monitoring configurations to Git.
 - Verify the complete Jenkins-to-EC2 deployment workflow.
 - Automate HTTPS certificate renewal; renewal is currently manual.
 - Automate DuckDNS updates when the EC2 public IP changes.

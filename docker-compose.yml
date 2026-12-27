@@ -9,7 +9,7 @@ services:
       MYSQL_USER: ${DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD}
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -21,6 +21,7 @@ services:
       start_period: 20s
 
   backend:
+    build: ./backend
     image: chethannn7/banking-backend:${IMAGE_TAG:-latest}
     container_name: banking-backend
     restart: unless-stopped
@@ -30,6 +31,7 @@ services:
     environment:
       DB_HOST: mysql
       DB_PORT: 3306
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
       DB_NAME: ${DB_NAME}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -37,11 +39,12 @@ services:
       APP_DEMO_SEED_ADMIN: ${APP_DEMO_SEED_ADMIN:-false}
       APP_DEMO_ADMIN_EMAIL: ${APP_DEMO_ADMIN_EMAIL:-}
       APP_DEMO_ADMIN_PASSWORD: ${APP_DEMO_ADMIN_PASSWORD:-}
-      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${DB_NAME}?sslMode=DISABLED&serverTimezone=UTC"
+
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
 
   frontend:
+    build: ./frontend
     image: chethannn7/banking-frontend:${IMAGE_TAG:-latest}
     container_name: banking-frontend
     restart: unless-stopped
@@ -50,5 +53,66 @@ services:
     ports:
       - "8082:80"
 
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.60.5
+    container_name: banking-cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    ports:
+      - "127.0.0.1:8084:8080"
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: banking-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - cadvisor
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_MAX_MESSAGES: "100"
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: banking-grafana
+    restart: unless-stopped
+    environment:
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: mailpit:1025
+      GF_SMTP_FROM_ADDRESS: grafana@novabank.test
+      GF_SMTP_FROM_NAME: NovaBank Grafana
+      NOVABANK_ALERT_EMAIL: alerts@novabank.test
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning/datasources/novabank.yml:/etc/grafana/provisioning/datasources/novabank.yml:ro
+      - ./monitoring/grafana/provisioning/dashboards/novabank.yml:/etc/grafana/provisioning/dashboards/novabank.yml:ro
+      - ./monitoring/grafana/provisioning/alerting/spring-boot.yml:/etc/grafana/provisioning/alerting/spring-boot.yml:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/novabank:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+      - mailpit
+
 volumes:
   mysql_data:
+  prometheus_data:
+  grafana_data:

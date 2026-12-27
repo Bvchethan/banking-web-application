@@ -1,0 +1,17 @@
+# Copy outside Git. Use the exact Prometheus remote-write URL and instance ID
+# shown in your Grafana Cloud stack's Connections > Hosted metrics settings.
+# Append this fragment to prometheus.yml in the PRIVATE cloud_config file.
+remote_write:
+  - url: https://YOUR-STACK-PROMETHEUS-ENDPOINT/api/prom/push
+    basic_auth:
+      username: YOUR-METRICS-INSTANCE-ID
+      password_file: /run/secrets/cloud_token
+    queue_config:
+      min_shards: 1
+      max_shards: 1
+      capacity: 1000
+      max_samples_per_send: 500
+    write_relabel_configs:
+      - source_labels: [__name__]
+        regex: up|scrape_.*|node_.*|novabank_.*|process_.*|jvm_.*|http_.*|hikaricp_.*
+        action: keep

@@ -14,6 +14,11 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    parameters {
+        booleanParam(name: 'DEPLOY_TO_EC2', defaultValue: false,
+                     description: 'Also deploy this verified build to the existing production EC2 instance through SSM.')
+    }
+
     stages {
 
         stage('Checkout') {
@@ -42,6 +47,8 @@ pipeline {
         stage('Deployment Check Tests') {
             steps {
                 sh 'node --test scripts/verify-deployment.test.cjs'
+                sh 'node --test scripts/deploy-ec2.test.cjs'
+                sh 'node scripts/test-ec2-payload.cjs'
             }
         }
 
@@ -131,6 +138,27 @@ pipeline {
             steps {
                 timeout(time: 4, unit: 'MINUTES') {
                     sh 'node scripts/verify-deployment.cjs --image-tag "$BUILD_NUMBER"'
+                }
+            }
+        }
+
+        stage('Approve EC2 Deployment') {
+            when { expression { params.DEPLOY_TO_EC2 } }
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    input message: "Deploy verified build ${BUILD_NUMBER} to production EC2? MySQL and HTTPS must be preserved.",
+                          ok: 'Approve production deployment'
+                }
+            }
+        }
+
+        stage('Deploy to EC2') {
+            when { expression { params.DEPLOY_TO_EC2 } }
+            steps {
+                timeout(time: 25, unit: 'MINUTES') {
+                    withCredentials([file(credentialsId: 'aws-ec2-deploy', variable: 'AWS_DEPLOY_CREDENTIAL_FILE')]) {
+                        sh 'node scripts/deploy-ec2.cjs --image-tag "$BUILD_NUMBER" --apply'
+                    }
                 }
             }
         }

@@ -19,7 +19,7 @@ The completed stages and their current scope are:
 | --- | --- | --- |
 | Application development | React/Vite frontend, Java 17/Spring Boot backend, REST APIs, MySQL, JPA, JWT and Spring Security | Completed |
 | Containerization | Backend and frontend Dockerfiles, MySQL persistence, Compose networking, Nginx routing and restart policies | Completed |
-| CI/CD | Jenkins tests, React build, versioned Docker Hub images, local Compose deployment and application health gate | Verified locally in build #16 |
+| CI/CD | Jenkins tests, versioned Docker Hub images, local health gate and approval-gated SSM deployment to the existing EC2 instance | Production deployment verified in build #20 |
 | AWS infrastructure | Terraform configuration for EC2, VPC, subnet, Internet Gateway, security groups and IAM; SSM access | Deployed |
 | Application deployment | Banking application running on an existing Mumbai EC2 instance using Docker Compose | Verified |
 | Domain and HTTPS | DuckDNS domain, Let's Encrypt certificate, HTTP-to-HTTPS redirect and Certbot renewal dry-run | Verified |
@@ -97,8 +97,11 @@ The [Jenkins pipeline](Jenkinsfile) builds and tests the backend, builds the
 frontend, tests the deployment checker, creates versioned images and publishes
 them to Docker Hub. Its Compose deployment stage updates only the local backend
 and frontend on the Jenkins agent's Docker host, preserving the MySQL container
-and volume. Fully automated deployment to the AWS instance remains a separate
-pending verification task.
+and volume. The optional production stage then deploys the same verified build
+to the existing EC2 instance through AWS Systems Manager Run Command.
+`DEPLOY_TO_EC2` defaults to `false`; production deployment requires explicitly
+enabling it and accepting the Jenkins approval prompt. The dedicated deployment
+identity has scoped SSM permissions for the existing instance.
 
 The deployment health gate was added in [PR #3](https://github.com/Bvchethan/banking-web-application/pull/3).
 `docker compose up -d` alone no longer counts as deployment success. The
@@ -118,13 +121,32 @@ deadline. A four-minute Jenkins stage timeout provides an outer bound. Failed
 checks return a nonzero exit code and fail the pipeline; HTTP bodies and raw
 Docker errors are not printed.
 
-**Latest verified local run: Jenkins build #16**, after merging PR #3 at commit
-`d1af39de`. All six backend tests and 17 health-check regression tests passed,
-followed by three successful deployment probes. Both app containers ran image
-tag `16` with zero restarts. Customer login and account access passed, while
-customer access to administrator APIs returned HTTP 403. Jenkins credentials,
-security keys, MySQL records, balances and the database volume remained unchanged.
-This run did not deploy to AWS.
+**Verified production release: Jenkins build #20**, using the pipeline published
+in [PR #5](https://github.com/Bvchethan/banking-web-application/pull/5) at commit
+`6c694271`. Jenkins recorded production approval and its SSM command completed
+successfully. Both EC2 app containers ran the build #20 images with zero restarts.
+The live Compose file pins their immutable image digests.
+
+The production workflow verifies a private MySQL backup before updating the two
+app containers. It uses the existing live Compose and HTTPS files and recreates
+only backend/frontend. The deployment requires three stable backend, HTTPS,
+frontend bundle and API-routing probes. See the
+[deployment implementation and operating guide](docs/jenkins-ec2-deployment.md).
+
+Independent checks after build #20 confirmed:
+
+- Public HTTPS returned HTTP 200 with certificate verification enabled.
+- HTTP redirected to HTTPS with HTTP 301.
+- Existing demo-customer login and authenticated account access returned HTTP 200.
+- Anonymous account access and customer access to admin APIs returned HTTP 403;
+  empty login requests returned HTTP 400 JSON validation responses.
+- Both the fresh pre-build backup and deployment-time backup passed checksum and
+  gzip readback checks. Live MySQL data and schema hashes matched both baselines.
+- The MySQL container and volume mounts matched the baselines, and protected
+  environment, Nginx, HTTPS override and certificate metadata checks passed.
+
+The independent mount comparison normalized Docker's mount-list ordering before
+comparing the mount contents. Monitoring stayed local throughout this release.
 
 For local development without Compose, use Java 17, Maven, Node.js 22 and
 MySQL 8.4. Provide database and JWT settings through your local environment:
@@ -222,7 +244,6 @@ not production peak guarantees. No Cloud stack has been connected.
 Remaining work is tracked explicitly:
 
 - Keep monitoring local until production monitoring is separately approved.
-- Verify the complete Jenkins-to-EC2 deployment workflow.
 - Expand automated application integration coverage beyond the current six
   backend tests; the deployment-check suite currently contains 17 tests.
 - Automate HTTPS certificate renewal; renewal is currently manual.
